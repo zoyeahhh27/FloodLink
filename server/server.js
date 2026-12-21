@@ -33,12 +33,14 @@ function createApp() {
   const server = http.createServer(app);
   initSocket(server, origins);
   app.use("/api/auth", require("./routes/authRoutes"));
+  app.use("/api/admin", optionalAuth, requireRole("admin"), require("./routes/adminRoutes"));
   app.use("/api/emergencies", optionalAuth, require("./routes/emergencyRoutes"));
   const responder = [optionalAuth, requireRole("responder")];
   app.use("/api/shelters", ...responder, require("./routes/shelterRoutes"));
   app.use("/api/hazards", ...responder, require("./routes/hazardRoutes"));
   app.use("/api/evacuation", ...responder, rateLimit("routing", 60, 60000, req => String(req.auth.user._id)), require("./routes/evacuationRoutes"));
   app.get("/", (_req, res) => res.json({ message: "FloodLink API is running 🌊🚨" }));
+  app.use("/api", (_req, res) => res.status(404).json({ success: false, message: "API endpoint not found." }));
   app.use((err, _req, res, _next) => {
     if (err.status === 400 || err.status === 413) return res.status(err.status).json({ success: false, message: "Invalid or oversized request." });
     if (err.status === 503) return res.status(503).json({ success: false, message: "Authentication is busy. Retry shortly." });

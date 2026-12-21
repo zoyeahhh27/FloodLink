@@ -3,7 +3,8 @@ import { publicApi } from "./api";
 import "./auth.css";
 
 export default function LoginPage({ role, mode, onMode, onSuccess, onGuest, onHome }) {
-  const register = mode === "register";
+  const isAdmin = role === "admin";
+  const register = !isAdmin && mode === "register";
   const isCitizen = role === "citizen";
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", confirmPassword: "", organization: "", responderId: "", designation: "" });
   const [error, setError] = useState("");
@@ -19,7 +20,7 @@ export default function LoginPage({ role, mode, onMode, onSuccess, onGuest, onHo
     try {
       const { name, email, phone, password, confirmPassword, organization, responderId, designation } = form;
       const body = register ? { name, email, phone, password, confirmPassword, ...(!isCitizen ? { organization, responderId, designation } : {}) } : { email, password };
-      const { data } = await publicApi.post("/api/auth/" + role + "/" + mode, body);
+      const { data } = await publicApi.post("/api/auth/" + role + "/" + (register ? "register" : "login"), body);
       if (register && !isCitizen) {
         setPending(true);
         setForm(current => ({ ...current, password: "", confirmPassword: "" }));
@@ -35,13 +36,13 @@ export default function LoginPage({ role, mode, onMode, onSuccess, onGuest, onHo
       <section className="fl-auth-card" aria-labelledby="fl-auth-title">
         <button className="fl-auth-back" disabled={busy} onClick={onHome}>← All portals</button>
         <div className="fl-auth-brand"><span aria-hidden="true">🌊</span> FloodLink</div>
-        <p className="fl-auth-kicker">{isCitizen ? "Citizen portal" : "Responder portal"}</p>
-        <h1 id="fl-auth-title">{pending ? "Application received" : register ? (isCitizen ? "Create a citizen account" : "Register as a responder") : (isCitizen ? "Citizen sign in" : "Responder sign in")}</h1>
+        <p className="fl-auth-kicker">{isAdmin ? "Administration" : isCitizen ? "Citizen portal" : "Responder portal"}</p>
+        <h1 id="fl-auth-title">{pending ? "Application received" : register ? (isCitizen ? "Create a citizen account" : "Register as a responder") : (isAdmin ? "Administrator sign in" : isCitizen ? "Citizen sign in" : "Responder sign in")}</h1>
         {pending ? <>
           <div className="fl-auth-pending" role="status">Your application is awaiting verification. You can sign in only after an authorized operator approves your account.</div>
           <button className="fl-auth-link" onClick={() => { setPending(false); onMode("login"); }}>Go to responder sign in</button>
         </> : <>
-          <p>{isCitizen ? "Create an account or sign in to track your reports." : "Only verified and approved responders can access the operations dashboard."}</p>
+          <p>{isAdmin ? "Authorized administrators only. Accounts are created by a trusted operator." : isCitizen ? "Create an account or sign in to track your reports." : "Only verified and approved responders can access the operations dashboard."}</p>
           <form onSubmit={submit}>
             {register && <label>Full name<input name="name" required autoComplete="name" maxLength={100} value={form.name} onChange={update} /></label>}
             <label>Email address<input name="email" required type="email" autoComplete="username" maxLength={254} value={form.email} onChange={update} /></label>
@@ -56,7 +57,7 @@ export default function LoginPage({ role, mode, onMode, onSuccess, onGuest, onHo
             {error && <p role="alert" className="fl-auth-error">{error}</p>}
             <button className="fl-auth-primary" disabled={busy} type="submit">{busy ? "Please wait…" : register ? (isCitizen ? "Create account" : "Submit application") : "Sign in"}</button>
           </form>
-          <button className="fl-auth-link" disabled={busy} onClick={() => { setForm(current => ({ ...current, password: "", confirmPassword: "" })); setError(""); onMode(register ? "login" : "register"); }}>{register ? "Already registered? Sign in" : "New to FloodLink? Register"}</button>
+          {!isAdmin && <button className="fl-auth-link" disabled={busy} onClick={() => { setForm(current => ({ ...current, password: "", confirmPassword: "" })); setError(""); onMode(register ? "login" : "register"); }}>{register ? "Already registered? Sign in" : "New to FloodLink? Register"}</button>}
         </>}
         <div className="fl-auth-guest">
           <p>Need emergency help? No account is required.</p>

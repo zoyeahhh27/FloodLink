@@ -1,0 +1,37 @@
+.fl-admin-page { min-height: 100vh; background: #f1f7f6; color: #123f42; text-align: left; }
+.fl-admin-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #0c383b; color: #fff; padding: 22px max(20px, 5vw); }
+.fl-admin-header p { margin: 0; font-weight: 700; color: #bce7dc; }
+.fl-admin-header h1 { color: #fff; font-size: clamp(24px, 4vw, 34px); margin: 6px 0 0; line-height: 1.15; }
+.fl-admin-page button { color: #164c50; background: #fff; border: 1px solid #b9d5d1; border-radius: 10px; padding: 11px 16px; min-height: 44px; font: inherit; font-weight: 700; cursor: pointer; }
+.fl-admin-page button:disabled { opacity: .55; cursor: not-allowed; }
+.fl-admin-page button:focus-visible, .fl-admin-page textarea:focus-visible { outline: 3px solid #2682aa; outline-offset: 3px; }
+.fl-admin-content { max-width: 1100px; margin: 0 auto; padding: 24px 18px 48px; }
+.fl-admin-intro { margin: 0 0 20px; color: #4d6769; line-height: 1.55; }
+.fl-admin-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.fl-admin-filters button { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; }
+.fl-admin-filters button[aria-pressed="true"] { border-color: #17665e; background: #e2f1ed; }
+.fl-admin-filters strong { font-size: 28px; line-height: 1; }
+.fl-admin-content h2 { font-size: 23px; margin: 18px 0 12px; color: #123f42; }
+.fl-admin-list { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fl-admin-card, .fl-admin-confirm { background: #fff; border: 1px solid #cfe1dd; border-radius: 16px; padding: 20px; min-width: 0; }
+.fl-admin-card-top { display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; }
+.fl-admin-card-top div { min-width: 0; overflow-wrap: anywhere; }
+.fl-admin-card h3 { font-size: 20px; margin: 0 0 4px; color: #123f42; }
+.fl-admin-card-top span { font-size: 14px; color: #4d6769; }
+.fl-admin-card .fl-admin-status { padding: 5px 9px; border-radius: 999px; background: #f0e5e5; color: #842e2e; font-weight: 700; text-transform: capitalize; }
+.fl-admin-card .fl-admin-status.pending { background: #fff3d6; color: #785306; }
+.fl-admin-card .fl-admin-status.approved { background: #e6f3eb; color: #1b6044; }
+.fl-admin-card dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.fl-admin-card dt { color: #516b6c; font-size: 12px; }
+.fl-admin-card dd { color: #123f42; margin: 4px 0; overflow-wrap: anywhere; font-weight: 650; }
+.fl-admin-date { font-size: 13px; color: #516b6c; overflow-wrap: anywhere; }
+.fl-admin-actions, .fl-admin-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.fl-admin-actions .fl-admin-approve { background: #17665e; color: #fff; border-color: #17665e; }
+.fl-admin-actions .fl-admin-danger { color: #922c2c; border-color: #d8aaaa; }
+.fl-admin-notice, .fl-admin-error { padding: 12px; border-radius: 10px; background: #e5f2e9; color: #1a5840; }
+.fl-admin-error { background: #fff0ef; color: #842e2e; }
+.fl-admin-confirm { margin: 0 0 18px; }
+.fl-admin-confirm h2 { margin-top: 0; }
+.fl-admin-confirm label { display: grid; gap: 8px; font-weight: 650; margin-top: 12px; }
+.fl-admin-confirm textarea { resize: vertical; background: #f8fbfa; color: #123f42; border: 1px solid #b9d5d1; border-radius: 8px; padding: 12px; font: inherit; width: 100%; }
+@media (max-width: 680px) { .fl-admin-list { grid-template-columns: 1fr; } .fl-admin-filters { grid-template-columns: 1fr; } .fl-admin-filters button { flex-direction: row; align-items: center; justify-content: space-between; } }

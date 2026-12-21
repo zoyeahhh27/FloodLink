@@ -65,7 +65,7 @@ function login(role) {
     if (user.role === "responder" && user.approvalStatus === "pending") {
       return res.status(403).json({ success: false, message: "Your responder application is awaiting approval." });
     }
-    if (!user.active || ["pending", "disabled"].includes(user.approvalStatus)) {
+    if (!user.active || ["pending", "rejected", "disabled"].includes(user.approvalStatus)) {
       return res.status(401).json({ success: false, message: "Invalid credentials or account access." });
     }
     res.json(await createSession(user));
@@ -79,6 +79,8 @@ for (const role of ["citizen", "responder"]) {
   router.post("/" + role + "/register", registrationLimit, register(role));
   router.post("/" + role + "/login", loginIPLimit, loginAccountLimit, login(role));
 }
+
+router.post("/admin/login", loginIPLimit, loginAccountLimit, login("admin"));
 
 router.get("/me", optionalAuth, requireRole(), (req, res) => {
   res.json({ user: publicUser(req.auth.user), expiresAt: req.auth.session.expiresAt });

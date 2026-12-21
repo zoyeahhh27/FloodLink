@@ -4,6 +4,7 @@ import ResponderDashboard from "./responder/ResponderDashboard";
 import CitizenDashboard from "./citizen/CitizenDashboard";
 import LoginPage from "./auth/LoginPage";
 import PortalHome from "./auth/PortalHome";
+import AdminDashboard from "./admin/AdminDashboard";
 import ReportHistory from "./auth/ReportHistory";
 import { publicApi, bearer } from "./auth/api";
 
@@ -79,7 +80,7 @@ function App() {
       {session.user.role === "citizen" ? (
         screen === "history" ? <ReportHistory token={session.token} onExpired={expireCurrent} onBack={() => setScreen("dashboard")} /> :
           <CitizenDashboard token={session.token} onExpired={expireCurrent} />
-      ) : <ResponderDashboard key={session.user.id} token={session.token} responderName={session.user.name} onExpired={expireCurrent} />}
+      ) : session.user.role === "admin" ? <AdminDashboard token={session.token} onExpired={expireCurrent} /> : <ResponderDashboard key={session.user.id} token={session.token} responderName={session.user.name} onExpired={expireCurrent} />}
     </>}
   </div>;
 }

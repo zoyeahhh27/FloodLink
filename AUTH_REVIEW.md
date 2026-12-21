@@ -46,6 +46,18 @@ npm run dev
 
 Open http://localhost:5173. The API defaults to localhost:5050 so local review does not send test incidents to your deployed backend.
 
+### Admin dashboard (trusted administrator)
+
+Create the first administrator from server/ using a separate email address; it must not already belong to a citizen or responder. Use a fresh passphrase, never put it in a command or commit it:
+
+```sh
+read -s "ADMIN_PASSWORD?Choose an administrator passphrase (15+ characters): "
+printf '%s' "$ADMIN_PASSWORD" | node scripts/admin.js create admin@example.test "FloodLink Administrator"
+unset ADMIN_PASSWORD
+```
+
+Open the landing page and use Administrator sign in. The admin may list pending/approved/inactive responders, approve or reject pending applications, and disable approved accounts. Rejection and disabling require a reason; approval requires a confirmation of independent identity and authority checks. The server stores review information, including the administrator ID and timestamp, and revokes sessions on disabling. This is not a full append-only audit log. Admins cannot access citizen emergency data or responder sockets, and there is no public admin registration. Disable an administrator from the trusted shell with `node scripts/admin.js disable admin@example.test`. No existing citizen/responder account is silently elevated.
+
 ### Review responder applications (trusted operator shell)
 
 Register via the responder portal with fictitious details. Do not use real identity documents in this prototype. On the server, list pending applications and confirm the person's identity and authority outside the app before approving:
@@ -86,11 +98,12 @@ npm run lint
 npm run build
 ```
 
-Without TEST_MONGO_URI, npm test runs the password/input unit test but skips the integration suite. The suite checks separate registration, pending responder denial, operator approval and disable, role escalation, scoped history, unauthenticated/citizen REST denial, socket rejection, guest reporting, retry deduplication, responder reception and status update, identity spoof prevention, authorized shelter/hazard operations, logout/expiry/deactivation, oversized requests and rate limiting. It uses live MongoDB and Socket.IO; external OSRM routing is not invoked.
+Without TEST_MONGO_URI, npm test runs the password/input unit test but skips the integration suite. The suite checks admin-only APIs, trusted admin provisioning, responder review transitions and revocation, separate registration, pending responder denial, operator approval and disable, role escalation, scoped history, unauthenticated/citizen REST denial, socket rejection, guest reporting, retry deduplication, responder reception and status update, identity spoof prevention, authorized shelter/hazard operations, logout/expiry/deactivation, oversized requests and rate limiting. It uses live MongoDB and Socket.IO; external OSRM routing is not invoked.
 
 ### Browser acceptance checklist
 
 - [ ] Landing page displays distinct citizen and responder registration/sign-in choices and a guest SOS shortcut.
+- [ ] Administrator can approve, reject and disable responders; citizens/responders cannot access admin APIs.
 - [ ] New responder applications cannot sign in until the trusted operator approves them.
 - [ ] Guest can file a fictitious SOS without signing in; receipt never promises dispatch.
 - [ ] Citizen can register, log in, submit a report, view My reports, and sign out. A second citizen cannot see the first account's reports.
