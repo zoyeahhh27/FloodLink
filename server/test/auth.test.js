@@ -2,7 +2,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomBytes, randomUUID } = require("node:crypto");
 const mongoose = require("mongoose");
-const { execFile, spawn } = require("node:child_process");
+const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const run = promisify(execFile);
 const path = require("node:path");
@@ -117,59 +117,6 @@ test("REST and Socket.IO authorization, registration, ownership, revocation and 
   await assert.rejects(cli("approve", apply.email), /No pending responder/);
   const account = await User.create({ name: "Authorized operator", email: "operator@example.test", passwordHash: await hashPassword(password), role: "responder" });
   responder = await login(account.email, "responder");
-  // Administrator signup is forbidden; a trusted operator creates the account.
-  assert.equal((await request("/api/auth/admin/register", { method: "POST", body: apply })).status, 404);
-  const adminEmail = "admin@example.test";
-  await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.resolve(__dirname, "../scripts/admin.js"), "create", adminEmail, "Test Admin"],
-      { env: { ...process.env, MONGO_URI: cliUri.toString() }, stdio: ["pipe", "pipe", "pipe"] });
-    let error = "";
-    child.stderr.on("data", chunk => { error += chunk; });
-    child.on("error", reject);
-    child.on("close", code => code === 0 ? resolve() : reject(new Error(error)));
-    child.stdin.end(password);
-  });
-  const admin = await login(adminEmail, "admin");
-  assert.equal((await request("/api/auth/admin/login", { method: "POST", body: { email: account.email, password } })).status, 401);
-  assert.equal((await request("/api/admin/responders")).status, 401);
-  for (const token of [citizen, responder]) {
-    assert.equal((await request("/api/admin/responders", { token })).status, 403);
-    assert.equal((await request("/api/admin/responders/" + applicant._id + "/approve", { token, method: "PATCH", body: {} })).status, 403);
-  }
-  assert.equal((await request("/api/emergencies", { token: admin })).status, 403);
-  assert.match((await once(connect(admin), "connect_error")).message, /Unauthorized/);
-  const adminApprove = { ...apply, email: "web-approve@example.test" };
-  const adminReject = { ...apply, email: "web-reject@example.test" };
-  for (const body of [adminApprove, adminReject]) {
-    assert.equal((await request("/api/auth/responder/register", { method: "POST", body })).status, 201);
-  }
-  const pending = await request("/api/admin/responders?status=pending", { token: admin });
-  assert.equal(pending.status, 200);
-  assert.equal(pending.data.counts.pending, 2);
-  assert.ok(pending.data.responders.every(r => !("passwordHash" in r) && r.approvalStatus === "pending"));
-  const approveId = pending.data.responders.find(r => r.email === adminApprove.email)._id;
-  const rejectId = pending.data.responders.find(r => r.email === adminReject.email)._id;
-  const patch = (id, action, body = {}) => request("/api/admin/responders/" + id + "/" + action, { method: "PATCH", token: admin, body });
-  assert.equal((await patch(rejectId, "reject")).status, 400);
-  assert.equal((await patch(rejectId, "reject", { reason: "Test verification failed" })).status, 200);
-  assert.equal((await patch(rejectId, "approve")).status, 409);
-  assert.equal((await request("/api/auth/responder/login", { method: "POST", body: { email: adminReject.email, password } })).status, 401);
-  assert.equal((await patch(approveId, "approve")).status, 200);
-  assert.equal((await patch(approveId, "approve")).status, 409);
-  const newlyApproved = await login(adminApprove.email, "responder");
-  const newlyApprovedSocket = connect(newlyApproved);
-  await once(newlyApprovedSocket, "connect");
-  const disconnected = once(newlyApprovedSocket, "disconnect");
-  assert.equal((await patch(approveId, "disable", { reason: "Test revocation" })).status, 200);
-  await disconnected;
-  assert.equal((await request("/api/emergencies", { token: newlyApproved })).status, 401);
-  assert.equal((await request("/api/admin/responders?status=inactive", { token: admin })).data.counts.inactive, 3);
-  const adminAccount = await User.findOne({ email: adminEmail });
-  assert.equal(String((await User.findById(approveId)).approvedBy), String(adminAccount._id));
-  assert.equal((await patch(adminAccount._id, "disable", { reason: "No" })).status, 409);
-  assert.equal((await request("/api/auth/logout", { method: "POST", token: admin })).status, 204);
-  assert.equal((await request("/api/admin/responders", { token: admin })).status, 401);
-
   assert.equal((await request("/api/auth/responder/login", { method: "POST", body: { email: "citizen@example.test", password } })).status, 401);
   assert.equal((await request("/api/auth/me", { token: citizen })).data.user.role, "citizen");
   assert.equal((await request("/api/auth/me", { token: "not-a-token" })).status, 401);

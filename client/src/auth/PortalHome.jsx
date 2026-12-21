@@ -27,7 +27,6 @@ export default function PortalHome({ onSelect, onGuest }) {
           <div><h2>Need urgent assistance?</h2><p>No account is required to submit an emergency report.</p></div>
           <button onClick={onGuest}>Emergency SOS</button>
         </section>
-      <div className="fl-portal-admin"><button onClick={() => onSelect("admin", "login")}>Administrator sign in</button></div>
       </section>
     </main>
   );

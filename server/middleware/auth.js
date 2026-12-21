@@ -15,7 +15,7 @@ async function createSession(user) {
 async function lookupSession(sessionId) {
   const session = await Session.findOne({ _id: sessionId, expiresAt: { $gt: new Date() } });
   if (!session) return null;
-  const user = await User.findOne({ _id: session.userId, active: true, approvalStatus: { $nin: ["pending", "rejected", "disabled"] } });
+  const user = await User.findOne({ _id: session.userId, active: true, role: { $in: ["citizen", "responder"] }, approvalStatus: { $nin: ["pending", "rejected", "disabled"] } });
   return user ? { user, session } : null;
 }
 

@@ -48,6 +48,3 @@
 .fl-auth-card .fl-auth-back { border: none; color: #17665e; padding: 6px 0; margin-bottom: 12px; }
 .fl-auth-pending { border-radius: 12px; padding: 16px; background: #e6f2ed; color: #164c40; line-height: 1.6; }
 @media (max-width: 640px) { .fl-portal-grid { grid-template-columns: 1fr; gap: 14px; } .fl-portal-guest { flex-direction: column; align-items: stretch; } .fl-portal-content { padding-top: 30px; } }
-
-.fl-portal-admin { text-align: center; margin-top: 22px; }
-.fl-portal-admin button { color: #24547b; background: transparent; border: none; padding: 8px 14px; text-decoration: underline; }
