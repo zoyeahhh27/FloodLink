@@ -2,6 +2,10 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomBytes, randomUUID } = require("node:crypto");
 const mongoose = require("mongoose");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const run = promisify(execFile);
+const path = require("node:path");
 const { io } = require("../../client/node_modules/socket.io-client");
 const { hashPassword, verifyPassword, validPassword } = require("../utils/password");
 const { emergencyInput } = require("../utils/emergencyInput");
@@ -27,7 +31,7 @@ async function request(path, { method = "GET", token, body, headers = {} } = {})
   return { status: res.status, headers: res.headers, data: res.status === 204 ? null : await res.json() };
 }
 async function login(email, role) {
-  const result = await request("/api/auth/login", { method: "POST", body: { email, password, role } });
+  const result = await request("/api/auth/" + role + "/login", { method: "POST", body: { email, password } });
   assert.equal(result.status, 200);
   return result.data.token;
 }
@@ -77,7 +81,7 @@ after(async () => {
 });
 
 test("REST and Socket.IO authorization, registration, ownership, revocation and abuse controls", { skip: !uri, timeout: 90000 }, async () => {
-  const reg = body => request("/api/auth/register", { method: "POST", body });
+  const reg = body => request("/api/auth/citizen/register", { method: "POST", body: { phone: "9876543210", confirmPassword: password, ...body } });
   assert.equal((await reg({ name: "Malicious", email: "bad@example.test", password, role: "responder" })).status, 403);
   const registered = await reg({ name: "Citizen one", email: "Citizen@Example.test", password });
   assert.equal(registered.status, 201);
@@ -87,9 +91,33 @@ test("REST and Socket.IO authorization, registration, ownership, revocation and 
   const next = await reg({ name: "Citizen two", email: "second@example.test", password });
   second = next.data.token;
   assert.equal(next.status, 201);
+  // Self-registration never creates a privileged session, even with forged fields.
+  const apply = { name: "Test applicant", email: "applicant@example.test", phone: "9876543210", password, confirmPassword: password, organization: "Demo agency", responderId: "TEST-123", designation: "Volunteer", active: true, approvalStatus: "approved" };
+  const application = await request("/api/auth/responder/register", { method: "POST", body: apply });
+  assert.equal(application.status, 201);
+  assert.equal(application.data.status, "pending");
+  assert.equal(application.data.token, undefined);
+  const applicant = await User.findOne({ email: apply.email });
+  assert.equal(applicant.active, false);
+  assert.equal(applicant.approvalStatus, "pending");
+  assert.equal(await Session.countDocuments({ userId: applicant._id }), 0);
+  assert.equal((await request("/api/auth/responder/login", { method: "POST", body: { email: apply.email, password } })).status, 403);
+  assert.equal((await request("/api/auth/citizen/login", { method: "POST", body: { email: apply.email, password } })).status, 401);
+  // Exercise the real operator CLI using the isolated test database.
+  const cliUri = new URL(uri);
+  cliUri.pathname = "/" + dbName;
+  const cli = (...args) => run(process.execPath, [path.resolve(__dirname, "../scripts/responder.js"), ...args],
+      { env: { ...process.env, MONGO_URI: cliUri.toString() }, timeout: 15000 });
+  assert.match((await cli("pending")).stdout, /applicant@example.test/);
+  assert.match((await cli("approve", apply.email)).stdout, /approved/);
+  const approved = await login(apply.email, "responder");
+  assert.equal((await request("/api/emergencies", { token: approved })).status, 200);
+  assert.match((await cli("disable", apply.email)).stdout, /disabled/);
+  assert.equal((await request("/api/emergencies", { token: approved })).status, 401);
+  await assert.rejects(cli("approve", apply.email), /No pending responder/);
   const account = await User.create({ name: "Authorized operator", email: "operator@example.test", passwordHash: await hashPassword(password), role: "responder" });
   responder = await login(account.email, "responder");
-  assert.equal((await request("/api/auth/login", { method: "POST", body: { email: "citizen@example.test", password, role: "responder" } })).status, 401);
+  assert.equal((await request("/api/auth/responder/login", { method: "POST", body: { email: "citizen@example.test", password } })).status, 401);
   assert.equal((await request("/api/auth/me", { token: citizen })).data.user.role, "citizen");
   assert.equal((await request("/api/auth/me", { token: "not-a-token" })).status, 401);
   for (const path of ["/api/emergencies", "/api/shelters", "/api/hazards", "/api/evacuation"]) {
