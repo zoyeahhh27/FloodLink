@@ -50,7 +50,7 @@ router.post("/", async (req, res) => {
   try {
     const hazard =
       await FloodHazard.create(
-        req.body
+        { ...Object.fromEntries(Object.entries(req.body || {}).filter(([key]) => ["location", "hazardType", "severity", "waterLevel", "roadBlocked", "description", "active"].includes(key))), reportedBy: req.auth.user.name }
       );
 
     res.status(201).json({
@@ -90,7 +90,7 @@ router.patch(
         await FloodHazard.findByIdAndUpdate(
           req.params.id,
 
-          req.body,
+          { ...Object.fromEntries(Object.entries(req.body || {}).filter(([key]) => ["location", "hazardType", "severity", "waterLevel", "roadBlocked", "description", "active"].includes(key))), reportedBy: req.auth.user.name },
 
           {
             new: true,

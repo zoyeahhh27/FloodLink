@@ -1,0 +1,26 @@
+.fl-auth-page { min-height: 75vh; display: grid; place-items: center; padding: 24px 16px 48px; background: #eef5f7; color: #102a43; }
+.fl-auth-card { width: min(100%, 460px); background: #fff; border: 1px solid #dce7eb; border-radius: 24px; padding: clamp(20px, 5vw, 38px); box-shadow: 0 12px 40px #102a4310; text-align: left; }
+.fl-auth-brand { font-size: 24px; font-weight: 800; display: flex; align-items: center; gap: 8px; color: #123c52; }
+.fl-auth-card .fl-auth-kicker { margin-top: 28px; font-size: 12px; letter-spacing: .12em; font-weight: 800; text-transform: uppercase; color: #287d9b; }
+.fl-auth-card h1 { font-size: clamp(26px, 6vw, 36px); line-height: 1.15; margin: 8px 0 12px; color: #102a43; letter-spacing: -.035em; }
+.fl-auth-card p { color: #4a6171; line-height: 1.55; margin: 0 0 16px; }
+.fl-auth-card form { display: grid; gap: 14px; margin-top: 22px; }
+.fl-auth-card label { display: grid; gap: 6px; color: #123c52; font-weight: 650; font-size: 14px; }
+.fl-auth-card input { width: 100%; min-width: 0; background: #f8fbfc; color: #102a43; border: 1px solid #b9ced8; border-radius: 10px; padding: 12px; font-size: 16px; min-height: 46px; }
+.fl-auth-card button, .fl-account-bar button { border: 1px solid #bed3dd; border-radius: 10px; padding: 11px 14px; background: #fff; color: #12455b; font-weight: 700; cursor: pointer; min-height: 44px; }
+.fl-auth-card button:disabled { opacity: .6; cursor: wait; }
+.fl-auth-card .fl-auth-primary { background: #17627e; color: #fff; border: none; }
+.fl-auth-card .fl-auth-link { border: none; display: block; margin: 10px auto; font-size: 14px; }
+.fl-auth-guest { margin-top: 22px; border-top: 1px solid #dce7eb; padding-top: 20px; }
+.fl-auth-guest button { width: 100%; color: #9b2525; border-color: #edb9b9; background: #fff8f8; }
+.fl-auth-card .fl-auth-error, .fl-account-alert { color: #a42a2a; font-size: 14px; font-weight: 650; }
+.fl-account-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 8px 12px; background: #eef5f7; color: #123c52; }
+.fl-account-bar span { overflow-wrap: anywhere; font-size: 14px; }
+.fl-account-bar button { font-size: 14px; }
+.fl-account-alert { text-align: center; padding: 8px 12px; background: #fff6ee; }
+.fl-history { width: min(100%, 620px); }
+.fl-history-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.fl-history ul { padding: 0; list-style: none; display: grid; gap: 10px; }
+.fl-history li { border: 1px solid #dce7eb; padding: 12px; border-radius: 10px; display: grid; gap: 5px; overflow-wrap: anywhere; }
+.fl-history li strong { text-transform: capitalize; }
+.fl-auth-card :focus-visible, .fl-account-bar :focus-visible { outline: 3px solid #2682aa; outline-offset: 3px; }

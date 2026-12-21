@@ -1,46 +1,58 @@
-let io = null;
+const { Server } = require("socket.io");
+const { authenticateToken, lookupSession } = require("./middleware/auth");
+let io;
 
-const initSocket = (server) => {
-  const { Server } = require("socket.io");
-
+function initSocket(server, allowedOrigins) {
   io = new Server(server, {
-    cors: {
-      origin: [
-        "http://localhost:5173",
-        "https://flood-link.vercel.app",
-      ],
-      methods: ["GET", "POST", "PATCH"],
-    },
+    cors: { origin: allowedOrigins, methods: ["GET", "POST"] },
+    allowRequest: (req, callback) => callback(null, !req.headers.origin || allowedOrigins.includes(req.headers.origin)),
+    maxHttpBufferSize: 8192,
   });
-
-  io.on("connection", (socket) => {
-    console.log(
-      `Responder connected: ${socket.id} 🟢`
-    );
-
-    socket.on("disconnect", () => {
-      console.log(
-        `Responder disconnected: ${socket.id} 🔴`
-      );
-    });
+  io.use(async (socket, next) => {
+    try {
+      const auth = await authenticateToken(socket.handshake.auth?.token);
+      if (!auth || auth.user.role !== "responder") return next(new Error("Unauthorized responder session"));
+      socket.data.sessionId = auth.session._id;
+      socket.data.expiresAt = auth.session.expiresAt.getTime();
+      next();
+    } catch {
+      next(new Error("Authorization unavailable"));
+    }
   });
-
-  console.log("Socket.IO initialized ✅");
-
+  io.on("connection", socket => {
+    socket.join("responders");
+    socket.join("session:" + socket.data.sessionId);
+    const timer = setTimeout(() => socket.disconnect(true), Math.max(0, socket.data.expiresAt - Date.now()));
+    socket.on("disconnect", () => clearTimeout(timer));
+    // This socket is receive-only. All state changes use guarded REST APIs.
+    socket.use((_packet, next) => next(new Error("Client events disabled")));
+    socket.on("error", () => socket.disconnect(true));
+  });
   return io;
-};
+}
 
-const getIO = () => {
-  if (!io) {
-    throw new Error(
-      "Socket.IO has not been initialized"
-    );
+function disconnectSession(id) {
+  io?.in("session:" + id).disconnectSockets(true);
+}
+
+// Revalidate each recipient before disclosing emergency data, including after account revocation.
+// Notification failures must not change the successful database write into a failed SOS.
+async function notifyResponders(event, payload) {
+  if (!io) return;
+  try {
+    const sockets = await io.in("responders").fetchSockets();
+    await Promise.all(sockets.map(async socket => {
+      try {
+        const auth = await lookupSession(socket.data.sessionId);
+        if (auth?.user.role === "responder") socket.emit(event, payload);
+        else socket.disconnect(true);
+      } catch {
+        socket.disconnect(true);
+      }
+    }));
+  } catch {
+    console.error("Responder notification unavailable; REST resync required.");
   }
+}
 
-  return io;
-};
-
-module.exports = {
-  initSocket,
-  getIO,
-};
+module.exports = { initSocket, disconnectSession, notifyResponders };

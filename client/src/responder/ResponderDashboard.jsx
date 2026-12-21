@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import { API_URL, bearer } from "../auth/api";
 import {
   MapContainer,
   TileLayer,
@@ -14,7 +15,6 @@ import { io } from "socket.io-client";
 import "leaflet/dist/leaflet.css";
 import "./ResponderDashboard.css";
 
-const API_URL = "https://floodlink.onrender.com";
 
 const WARANGAL_CENTER = [17.968, 79.59];
 
@@ -110,7 +110,15 @@ const FACILITIES = [
 // COMPONENT
 // =====================================================
 
-function ResponderDashboard() {
+function ResponderDashboard({ token, responderName, onExpired }) {
+  const api = useMemo(() => {
+    const instance = axios.create({ headers: bearer(token), timeout: 25000 });
+    instance.interceptors.response.use(response => response, err => {
+      if ([401, 403].includes(err.response?.status)) onExpired();
+      return Promise.reject(err);
+    });
+    return instance;
+  }, [token, onExpired]);
   const [emergencies, setEmergencies] = useState([]);
   const [shelters, setShelters] = useState([]);
   const [hazards, setHazards] = useState([]);
@@ -136,36 +144,36 @@ function ResponderDashboard() {
     waterLevel: 0,
     roadBlocked: false,
     description: "",
-    reportedBy: "Responder",
+    reportedBy: responderName,
   });
 
   // ===================================================
   // FETCH ALL DATA
   // ===================================================
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async (initial = false) => {
     try {
-      setLoading(true);
+      if (initial) setLoading(true);
       setError("");
 
       const [emergencyResponse, shelterResponse, hazardResponse] =
         await Promise.all([
-          axios.get(`${API_URL}/api/emergencies`),
-          axios.get(`${API_URL}/api/shelters`),
-          axios.get(`${API_URL}/api/hazards`),
+          api.get(`${API_URL}/api/emergencies`),
+          api.get(`${API_URL}/api/shelters`),
+          api.get(`${API_URL}/api/hazards`),
         ]);
 
       setEmergencies(emergencyResponse.data.emergencies || []);
       setShelters(shelterResponse.data.shelters || []);
       setHazards(hazardResponse.data.hazards || []);
     } catch (err) {
-      console.error("DASHBOARD FETCH ERROR:", err);
+      console.error("DASHBOARD FETCH ERROR:", err.response?.status || err.name);
 
       setError("Unable to load live emergency data.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [api]);
 
   // ===================================================
   // INITIAL LOAD + SOCKET.IO
@@ -182,6 +190,7 @@ function ResponderDashboard() {
       setSocketStatus(navigator.onLine ? "connecting" : "offline");
 
       socket = io(API_URL, {
+        auth: { token },
         reconnection: true,
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,
@@ -202,12 +211,14 @@ function ResponderDashboard() {
           reason
         );
 
+        if (reason === "io server disconnect") fetchData();
         setSocketStatus(
           navigator.onLine ? "reconnecting" : "offline"
         );
       });
 
       socket.on("connect_error", (error) => {
+        if (error.message === "Unauthorized responder session") onExpired();
         console.error(
           "Socket connection error:",
           error.message
@@ -254,9 +265,12 @@ function ResponderDashboard() {
     window.addEventListener("online", updateBrowserStatus);
     window.addEventListener("offline", updateBrowserStatus);
 
+    fetchData(true);
     startSocket();
+    const poll = setInterval(fetchData, 30000);
 
     return () => {
+      clearInterval(poll);
       window.removeEventListener("online", updateBrowserStatus);
       window.removeEventListener("offline", updateBrowserStatus);
 
@@ -264,7 +278,7 @@ function ResponderDashboard() {
         socket.disconnect();
       }
     };
-  }, []);
+  }, [token, onExpired, fetchData]);
 
   // ===================================================
   // HAZARD REPORTING
@@ -313,7 +327,7 @@ function ResponderDashboard() {
       setHazardSubmitting(true);
       setHazardMessage("");
 
-      const response = await axios.post(`${API_URL}/api/hazards`, {
+      const response = await api.post(`${API_URL}/api/hazards`, {
         location: {
           latitude: Number(hazardForm.latitude),
           longitude: Number(hazardForm.longitude),
@@ -323,7 +337,7 @@ function ResponderDashboard() {
         waterLevel: Number(hazardForm.waterLevel),
         roadBlocked: hazardForm.roadBlocked,
         description: hazardForm.description,
-        reportedBy: hazardForm.reportedBy || "Responder",
+        reportedBy: responderName,
         active: true,
       });
 
@@ -341,7 +355,7 @@ function ResponderDashboard() {
         waterLevel: 0,
         roadBlocked: false,
         description: "",
-        reportedBy: "Responder",
+        reportedBy: responderName,
       });
 
       setTimeout(() => {
@@ -349,7 +363,7 @@ function ResponderDashboard() {
         setHazardMessage("");
       }, 1200);
     } catch (err) {
-      console.error("HAZARD REPORT ERROR:", err);
+      console.error("HAZARD REPORT ERROR:", err.response?.status || err.name);
       setHazardMessage("❌ Failed to report hazard.");
     } finally {
       setHazardSubmitting(false);
@@ -415,7 +429,7 @@ function ResponderDashboard() {
 
   const updateEmergencyStatus = async (emergencyId, status) => {
     try {
-      const response = await axios.patch(
+      const response = await api.patch(
         `${API_URL}/api/emergencies/${emergencyId}/status`,
         {
           status,
@@ -432,7 +446,7 @@ function ResponderDashboard() {
 
       setSelectedEmergency(updatedEmergency);
     } catch (err) {
-      console.error("STATUS UPDATE ERROR:", err);
+      console.error("STATUS UPDATE ERROR:", err.response?.status || err.name);
 
       alert("Unable to update emergency status.");
     }
@@ -460,15 +474,9 @@ function ResponderDashboard() {
         `&endLat=${endLat}` +
         `&endLng=${endLng}`;
 
-      console.log("Calculating hazard-aware route:", url);
 
-      const response = await fetch(url);
 
-      if (!response.ok) {
-        throw new Error("Evacuation route service unavailable");
-      }
-
-      const data = await response.json();
+      const { data } = await api.get(url);
 
       if (!data.success || !data.recommendedRoute) {
         throw new Error(data.message || "No evacuation route found");
@@ -492,7 +500,7 @@ function ResponderDashboard() {
         message: data.message,
       });
     } catch (err) {
-      console.error("HAZARD-AWARE ROUTE ERROR:", err);
+      console.error("HAZARD-AWARE ROUTE ERROR:", err.response?.status || err.name);
 
       setRouteError("We couldn't calculate the evacuation route right now.");
     } finally {
@@ -1071,7 +1079,8 @@ function ResponderDashboard() {
                         <input
                           id="hz-reporter"
                           name="reportedBy"
-                          value={hazardForm.reportedBy}
+                          value={responderName}
+                          readOnly
                           onChange={handleHazardChange}
                           placeholder="Responder name / team"
                         />
