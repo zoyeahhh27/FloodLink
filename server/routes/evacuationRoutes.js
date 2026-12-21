@@ -295,6 +295,13 @@ router.get("/", async (req, res) => {
     const endLongitude =
       Number(endLng);
 
+    if (![startLatitude, endLatitude].every(n => Number.isFinite(n) && Math.abs(n) <= 90) ||
+        ![startLongitude, endLongitude].every(n => Number.isFinite(n) && Math.abs(n) <= 180) ||
+        [startLat, startLng, endLat, endLng].some(v => typeof v !== "string" || !v.trim())) {
+      return res.status(400).json({ success: false, message: "Invalid route coordinates" });
+    }
+
+
     // =================================================
     // GET ACTIVE HAZARDS
     // =================================================
@@ -317,7 +324,7 @@ router.get("/", async (req, res) => {
       `&geometries=geojson`;
 
     const osrmResponse =
-      await fetch(osrmUrl);
+      await fetch(osrmUrl, { signal: AbortSignal.timeout(12000) });
 
     if (!osrmResponse.ok) {
       throw new Error(

@@ -6,6 +6,10 @@ const emergencyRequestSchema = new mongoose.Schema(
     // LOCATION
     // ================================
 
+    citizenId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
+    submissionKey: { type: String, unique: true, sparse: true },
+    submissionDigest: String,
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     location: {
       latitude: {
         type: Number,

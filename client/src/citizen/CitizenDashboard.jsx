@@ -1,8 +1,7 @@
-import { useState } from "react";
-import axios from "axios";
+import { useRef, useState } from "react";
+import { publicApi, bearer } from "../auth/api";
 import "./CitizenDashboard.css";
 
-const API_URL = "https://floodlink.onrender.com";
 
 const initialForm = {
   latitude: "",
@@ -16,13 +15,14 @@ const initialForm = {
   description: "",
 };
 
-function CitizenDashboard() {
+function CitizenDashboard({ token, onExpired }) {
   const [form, setForm] = useState(initialForm);
   const [locationLoading, setLocationLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const submission = useRef(null);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -97,8 +97,12 @@ function CitizenDashboard() {
     setSubmitting(true);
 
     try {
-      await axios.post(
-        `${API_URL}/api/emergencies`,
+      const signature = JSON.stringify([form, !!token]);
+      if (submission.current?.signature !== signature) {
+        submission.current = { signature, id: globalThis.crypto?.randomUUID?.() };
+      }
+      await publicApi.post(
+        "/api/emergencies",
         {
           location: {
             latitude: Number(form.latitude),
@@ -114,25 +118,26 @@ function CitizenDashboard() {
           emergencyType: form.emergencyType,
 
           description: form.description.trim(),
-        }
+          submissionId: submission.current.id,
+        },
+        { headers: bearer(token) }
       );
 
       setSubmitted(true);
     } catch (submitError) {
-      console.error(
-        "Emergency submission failed:",
-        submitError
-      );
-
-      setError(
-        "We couldn't send your emergency request. Please try again."
-      );
+      if (submitError.response?.status === 401) {
+        onExpired();
+        setError("Your session expired. Your details are still here; retry as a guest.");
+      } else {
+        setError(submitError.response?.data?.message || "We couldn't confirm receipt. Please try again or contact emergency services directly.");
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
   const resetRequest = () => {
+    submission.current = null;
     setForm(initialForm);
     setLocationMessage("");
     setError("");
@@ -149,11 +154,10 @@ function CitizenDashboard() {
             REQUEST RECEIVED
           </p>
 
-          <h1>Help is on the way.</h1>
+          <h1>Your request was received.</h1>
 
           <p>
-            Your emergency request has been sent to
-            FloodLink responders.
+            Your emergency request was saved to FloodLink. This does not confirm that a responder has been dispatched.
           </p>
 
           <div className="success-details">
@@ -179,8 +183,7 @@ function CitizenDashboard() {
           </div>
 
           <div className="success-note">
-            Keep your phone accessible. Responders may
-            use your shared location to coordinate help.
+            Keep your phone accessible. If you are in immediate danger, contact local emergency services directly.
           </div>
 
           <button

@@ -4,6 +4,7 @@ const Shelter =
   require("../models/shelter");
 
 const router = express.Router();
+const shelterFields = body => Object.fromEntries(Object.entries(body || {}).filter(([key]) => ["name", "address", "location", "capacity", "occupied", "facilities", "status"].includes(key)));
 
 // =====================================================
 // GET ALL SHELTERS
@@ -90,7 +91,7 @@ router.post("/", async (req, res) => {
   try {
     const shelter =
       await Shelter.create(
-        req.body
+        shelterFields(req.body)
       );
 
     res.status(201).json({
@@ -130,7 +131,7 @@ router.patch(
         await Shelter.findByIdAndUpdate(
           req.params.id,
 
-          req.body,
+          shelterFields(req.body),
 
           {
             new: true,

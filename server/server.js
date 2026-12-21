@@ -1,96 +1,62 @@
-
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-const dotenv = require("dotenv");
-const http = require("http");
-
-dotenv.config();
-
-// =====================================================
-// SOCKET
-// =====================================================
-
+const http = require("node:http");
+require("dotenv").config();
 const { initSocket } = require("./socket");
+const { optionalAuth, requireRole } = require("./middleware/auth");
+const { rateLimit } = require("./middleware/rateLimit");
+const User = require("./models/User");
+const Session = require("./models/Session");
+const RateBucket = require("./models/RateBucket");
+const EmergencyRequest = require("./models/EmergencyRequest");
 
-// =====================================================
-// ROUTES
-// =====================================================
-
-const emergencyRoutes = require("./routes/emergencyRoutes");
-const shelterRoutes = require("./routes/shelterRoutes");
-const hazardRoutes = require("./routes/hazardRoutes");
-const evacuationRoutes = require("./routes/evacuationRoutes");
-
-// =====================================================
-// CONFIG
-// =====================================================
-
-const app = express();
-const server = http.createServer(app);
-
-// =====================================================
-// CORS CONFIGURATION
-// =====================================================
-
-const allowedOrigins = [
-  "http://localhost:5173",
-  "https://flood-link.vercel.app",
-];
-
-app.use(
-  cors({
-    origin: allowedOrigins,
-    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
-
-app.use(express.json());
-
-// =====================================================
-// SOCKET.IO
-// =====================================================
-
-initSocket(server);
-
-// =====================================================
-// API ROUTES
-// =====================================================
-
-app.use("/api/emergencies", emergencyRoutes);
-app.use("/api/shelters", shelterRoutes);
-app.use("/api/hazards", hazardRoutes);
-app.use("/api/evacuation", evacuationRoutes);
-
-// =====================================================
-// ROOT
-// =====================================================
-
-app.get("/", (req, res) => {
-  res.json({
-    message: "FloodLink API is running 🌊🚨",
+function createApp() {
+  if (!process.env.RATE_LIMIT_SECRET || process.env.RATE_LIMIT_SECRET.length < 32) {
+    throw new Error("Set RATE_LIMIT_SECRET to a random value of at least 32 characters.");
+  }
+  const app = express();
+  app.disable("x-powered-by");
+  const hops = Number(process.env.TRUST_PROXY_HOPS || 0);
+  if (!Number.isInteger(hops) || hops < 0) throw new Error("Invalid TRUST_PROXY_HOPS");
+  app.set("trust proxy", hops);
+  const origins = (process.env.CLIENT_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
+    .split(",").map(s => s.trim()).filter(Boolean);
+  app.use(cors({ origin: origins, methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"], exposedHeaders: ["Retry-After"] }));
+  app.use(express.json({ limit: "16kb" }));
+  app.use("/api", (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    next();
   });
+  const server = http.createServer(app);
+  initSocket(server, origins);
+  app.use("/api/auth", require("./routes/authRoutes"));
+  app.use("/api/emergencies", optionalAuth, require("./routes/emergencyRoutes"));
+  const responder = [optionalAuth, requireRole("responder")];
+  app.use("/api/shelters", ...responder, require("./routes/shelterRoutes"));
+  app.use("/api/hazards", ...responder, require("./routes/hazardRoutes"));
+  app.use("/api/evacuation", ...responder, rateLimit("routing", 60, 60000, req => String(req.auth.user._id)), require("./routes/evacuationRoutes"));
+  app.get("/", (_req, res) => res.json({ message: "FloodLink API is running 🌊🚨" }));
+  app.use((err, _req, res, _next) => {
+    if (err.status === 400 || err.status === 413) return res.status(err.status).json({ success: false, message: "Invalid or oversized request." });
+    if (err.status === 503) return res.status(503).json({ success: false, message: "Authentication is busy. Retry shortly." });
+    console.error("Request failed:", err.name);
+    res.status(500).json({ success: false, message: "Service unavailable. Please try again." });
+  });
+  return { app, server };
+}
+
+async function start() {
+  const { server } = createApp();
+  await mongoose.connect(process.env.MONGO_URI);
+  await Promise.all([User.init(), Session.init(), RateBucket.init(), EmergencyRequest.init()]);
+  const port = process.env.PORT || 5050;
+  server.listen(port, () => console.log("FloodLink server running on port " + port));
+}
+if (require.main === module) start().catch(err => {
+  console.error("Startup failed:", err.name);
+  process.exit(1);
 });
-
-// =====================================================
-// DATABASE + SERVER
-// =====================================================
-
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("MongoDB connected ✅");
-
-    const PORT = process.env.PORT || 5050;
-
-    server.listen(PORT, () => {
-      console.log(
-        `FloodLink server running on port ${PORT} 🚀`
-      );
-    });
-  })
-  .catch((error) => {
-    console.error("MongoDB connection failed ❌");
-    console.error(error.message);
-  });
+module.exports = { createApp };
